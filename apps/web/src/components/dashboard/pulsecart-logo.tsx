@@ -26,13 +26,13 @@ export function PulseCartLogo({
       <span
         className={cn(
           "flex size-8 items-center justify-center rounded-md",
-          inverse ? "bg-white text-primary" : "bg-primary text-white",
+          inverse ? "bg-secondary text-primary" : "bg-primary text-white",
         )}
       >
         <Activity className="size-5" aria-hidden="true" />
       </span>
 
-      <span className="font-serif text-lg font-semibold">PulseCart</span>
+      <p className="font-serif text-lg font-semibold">Pulse <span className="text-secondary -ml-1">Cart</span></p>
     </Link>
   );
 }

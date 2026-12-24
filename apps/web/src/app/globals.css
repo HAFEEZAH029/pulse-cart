@@ -112,7 +112,7 @@
   }
 
   body {
-    @apply bg-background font-sans text-foreground;
+    @apply bg-secondary/25 font-sans text-foreground;
   }
 
   h1,
@@ -128,4 +128,25 @@
   textarea {
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2;
   }
+}
+
+.overview-insights-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--primary) var(--accent);
+  scrollbar-gutter: stable;
+}
+
+.overview-insights-scroll::-webkit-scrollbar {
+  width: 7px;
+}
+
+.overview-insights-scroll::-webkit-scrollbar-track {
+  border-radius: 9999px;
+  background: var(--accent);
+}
+
+.overview-insights-scroll::-webkit-scrollbar-thumb {
+  border: 1px solid var(--accent);
+  border-radius: 9999px;
+  background: var(--primary);
 }
