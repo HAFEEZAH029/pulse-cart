@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Lora } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import {QueryProvider} from "@/components/providers/query-provider";
 import "./globals.css";
 
 const geist = Geist({
@@ -36,7 +37,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geist.variable} ${lora.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <TooltipProvider>{children}</TooltipProvider>
+        <QueryProvider>
+          <TooltipProvider>
+            {children}
+          </TooltipProvider>
+        </QueryProvider>
       </body>
     </html>
   );

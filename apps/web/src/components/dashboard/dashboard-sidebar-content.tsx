@@ -21,7 +21,7 @@ export function DashboardSidebarContent({
       </div>
 
       <div className="flex-1 px-3 py-5">
-        <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-[0.14em] text-white/55">
+        <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-[0.14em] text-secondary">
           Intelligence Ops
         </p>
 
