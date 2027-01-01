@@ -1,5 +1,4 @@
-
-import type { ComparePeriod, DateRange } from "./types";
+import type { AnalyticsFilters, ComparePeriod, DateRange } from "./types";
 
 export type DatePeriod = {
   startDate: string;
@@ -12,18 +11,18 @@ function toUTCDate(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
 }
 
+export function isDateKey(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = toUTCDate(value);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function toDateKey(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
 export function getTodayDateKey(): string {
-  const today = new Date();
-
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, "0");
-  const day = String(today.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
+  return new Date().toISOString().slice(0, 10);
 }
 
 function addDays(date: string, amount: number): string {
@@ -122,6 +121,8 @@ export function getMainPeriod(
       if (
         !customStart ||
         !customEnd ||
+        !isDateKey(customStart) ||
+        !isDateKey(customEnd) ||
         customStart > customEnd ||
         customEnd > today
       ) {
@@ -159,7 +160,7 @@ export function getComparisonPeriod(
       return shiftPeriodByMonth(mainPeriod);
 
     case "custom":
-      if (!customStart || !customEnd || customStart > customEnd) {
+      if (!customStart || !customEnd || !isDateKey(customStart) || !isDateKey(customEnd) || customStart > customEnd) {
         return null;
       }
 
@@ -192,4 +193,20 @@ export function validateComparisonPeriod(
   }
 
   return null;
+}
+
+export function getAnalyticsFilterError(filters: AnalyticsFilters): string | null {
+  const main = getMainPeriod(filters.dateRange, filters.startDate, filters.endDate);
+  if (!main) return "Complete a valid main date range.";
+
+  const comparison = getComparisonPeriod(
+    filters.comparePeriod,
+    main,
+    filters.compareStartDate,
+    filters.compareEndDate,
+  );
+
+  if (!comparison) return "Complete a valid comparison period.";
+
+  return validateComparisonPeriod(main, comparison);
 }

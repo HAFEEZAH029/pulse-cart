@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import {
   usePathname,
   useRouter,
@@ -16,6 +15,7 @@ import type {
 
 import {
   getMainPeriod,
+  isDateKey,
   getComparisonPeriod,
   validateComparisonPeriod,
 } from "./date-utils";
@@ -44,20 +44,7 @@ const validComparePeriods: ComparePeriod[] = [
 ];
 
 function validDate(value: string | null): string | undefined {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return undefined;
-  }
-
-  const date = new Date(`${value}T00:00:00`);
-
-  if (
-    Number.isNaN(date.getTime()) ||
-    date.toISOString().slice(0, 10) !== value
-  ) {
-    return undefined;
-  }
-
-  return value;
+  return value && isDateKey(value) ? value : undefined;
 }
 
 export function useOverviewFilters() {
@@ -68,7 +55,7 @@ export function useOverviewFilters() {
   const rawRange = searchParams.get("range") as DateRange | null;
   const rawCompare = searchParams.get("compare") as ComparePeriod | null;
 
-  const filters: AnalyticsFilters = {
+  const filters = useMemo<AnalyticsFilters>(() => ({
     dateRange:
       rawRange && validDateRanges.includes(rawRange)
         ? rawRange
@@ -85,14 +72,26 @@ export function useOverviewFilters() {
     compareEndDate: validDate(searchParams.get("compareEnd")),
 
     region: searchParams.get("region") || defaults.region,
-    channel: searchParams.get("channel") || defaults.channel,
+    channel: searchParams.get("channel") === "mobile-app" ? "mobile" : searchParams.get("channel") || defaults.channel,
     category: searchParams.get("category") || defaults.category,
-  };
+  }), [rawRange, rawCompare, searchParams]);
 
   const updateFilters = useCallback(
     (updates: Partial<AnalyticsFilters>) => {
       const params = new URLSearchParams(searchParams.toString());
       const next = { ...filters, ...updates };
+
+      // A predefined comparison may no longer fit after a main-range change.
+      // Keep user-entered comparison dates, but normalize invalid presets.
+      const main = getMainPeriod(next.dateRange, next.startDate, next.endDate);
+      if (main && next.comparePeriod !== "custom") {
+        const comparison = getComparisonPeriod(next.comparePeriod, main);
+        if (!comparison || validateComparisonPeriod(main, comparison)) {
+          next.comparePeriod = "previous-period";
+          next.compareStartDate = undefined;
+          next.compareEndDate = undefined;
+        }
+      }
 
       params.set("range", next.dateRange);
       params.set("compare", next.comparePeriod);
@@ -209,4 +208,4 @@ export function useOverviewFilters() {
   };
 }
 
-
+export type OverviewFilterControls = ReturnType<typeof useOverviewFilters>;

@@ -1,6 +1,6 @@
 "use client";
 
-import { TrendingDown, TrendingUp } from "lucide-react";
+import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -26,13 +26,13 @@ function formatValue(value: number | null, unit: KpiMetric["unit"]) {
   return new Intl.NumberFormat("en-US").format(value);
 }
 
-function RevenueSparkline({ values, positive }: { values: number[]; positive: boolean }) {
+function RevenueSparkline({ values }: { values: number[] }) {
   const min = Math.min(...values);
   const range = Math.max(...values) - min || 1;
   const points = values.map((value, index) => {
     const x = (index / Math.max(values.length - 1, 1)) * 100;
     const progress = (value - min) / range;
-    const y = positive ? 20 - progress * 16 : 4 + progress * 16;
+    const y = 20 - progress * 16;
     return { x, y };
   });
   const path = points.reduce((result, point, index) => {
@@ -64,8 +64,8 @@ function RevenueSparkline({ values, positive }: { values: number[]; positive: bo
 }
 
 function OrdersBars({ current, previous }: { current: number; previous: number }) {
-  const change = previous > 0 ? ((current - previous) / previous) * 100 : 0;
-  const width = Math.max(12, Math.min(96, 72 + change * 1.5));
+  const width = current / Math.max(current, previous, 1) * 100;
+
   return (
     <div aria-label={`Orders comparison bar: ${current} orders, previous period ${previous}`} className="h-1.5 overflow-hidden rounded-full bg-accent">
       <div className="h-full rounded-full bg-secondary" style={{ width: `${width}%` }} />
@@ -75,16 +75,27 @@ function OrdersBars({ current, previous }: { current: number; previous: number }
 
 export function KpiCard({ metric, revenueTrend }: KpiCardProps) {
   const { metric: value } = metric;
+  const shopperBreakdown = metric.breakdown?.filter(
+    (item) => item.label === "Mobile" || item.label === "Desktop",
+  );
+  const shopperDeviceTotal =
+    shopperBreakdown?.reduce((total, item) => total + item.value, 0) ?? 0;
   const isNegative = value.sentiment === "negative";
   const shortened = Boolean(metric.shortLabel);
   const comparisonValue = formatValue(value.previousValue, metric.unit);
+  const hasComparison = value.value !== null && value.previousValue !== null;
   const change =
     metric.unit === "percentage" && value.absoluteChange !== null
       ? `${Math.abs(value.absoluteChange).toFixed(1)} pp`
-      : `${Math.abs(value.percentageChange ?? 0).toFixed(1)}%`;
+      : value.percentageChange !== null
+        ? `${Math.abs(value.percentageChange).toFixed(1)}%`
+        : null;
+  const isDown = value.direction === "down";
+  const isUp = value.direction === "up";
+  const isNeutral = value.sentiment === "neutral";
 
   return (
-    <article className="flex min-h-[142px] flex-col rounded-lg border border-border/70 bg-card p-3 text-card-foreground shadow-sm">
+    <article className="flex min-h-[132px] flex-col rounded-lg border border-border/70 bg-card p-3 text-card-foreground shadow-sm">
       <div className="flex min-w-0 items-center justify-between gap-1">
         {shortened ? (
           <Tooltip>
@@ -118,14 +129,14 @@ export function KpiCard({ metric, revenueTrend }: KpiCardProps) {
         )}
       </div>
 
-      <div className="mt-3 text-[25px] font-bold leading-none tracking-tight text-foreground">
+      <div className="mt-2.5 text-[25px] font-bold leading-none tracking-tight text-foreground">
         {formatValue(value.value, metric.unit)}
       </div>
 
-      {metric.id === "active-shoppers" && metric.breakdown ? (
-        <div className="mt-auto pt-3">
+      {metric.id === "active-shoppers" && shopperBreakdown ? (
+        <div className="mt-auto pt-2.5">
           <div className="grid grid-cols-2 gap-2">
-            {metric.breakdown.map((item) => (
+            {shopperBreakdown.map((item) => (
               <div key={item.label} className="min-w-0">
                 <div className="text-[9px] font-medium leading-tight text-muted-foreground">
                   {item.label}
@@ -136,27 +147,34 @@ export function KpiCard({ metric, revenueTrend }: KpiCardProps) {
               </div>
             ))}
           </div>
-          <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-accent" aria-label="Mobile and desktop shopper share">
-            <span className="bg-primary" style={{ width: `${((metric.breakdown[0]?.value ?? 0) / Math.max(value.value ?? 1, 1)) * 100}%` }} />
-            <span className="bg-secondary" style={{ width: `${((metric.breakdown[1]?.value ?? 0) / Math.max(value.value ?? 1, 1)) * 100}%` }} />
+          <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-accent" aria-label="Shopper device share">
+            {shopperBreakdown.map((item, index) => (
+              <span key={item.label} className={["bg-primary", "bg-secondary"][index]} style={{width: `${item.value / Math.max(shopperDeviceTotal, 1) * 100}%`}} />
+            ))}
           </div>
         </div>
       ) : (
         <div className="mt-auto pt-2">
-          <div className="flex items-start justify-between gap-1.5">
-            <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-sm px-1.5 py-0.5 text-[10px] font-semibold leading-tight ${isNegative ? "bg-destructive/10 text-destructive" : "bg-accent text-primary"}`}>
-              {isNegative ? <TrendingDown className="size-3" /> : <TrendingUp className="size-3" />}
-              {value.direction === "flat" ? "0.0%" : `${isNegative ? "−" : "+"}${change}`}
-              {metric.changeCaption ? ` ${metric.changeCaption}` : ""}
-            </span>
-            <span className="text-right text-[10px] leading-tight text-muted-foreground">
-              vs Y’day<br />
-              <span className="font-medium text-foreground">({comparisonValue})</span>
-            </span>
-          </div>
+          {hasComparison && (
+            <div className="flex items-start justify-between gap-1.5">
+              <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-sm px-1.5 py-0.5 text-[10px] font-semibold leading-tight ${isNegative ? "bg-destructive/10 text-destructive" : isNeutral ? "bg-muted text-muted-foreground" : "bg-accent text-primary"}`}>
+                {isDown ? <TrendingDown className="size-3" /> : isUp ? <TrendingUp className="size-3" /> : <Minus className="size-3" />}
+                {value.direction === "new"
+                  ? "New"
+                  : change === null
+                    ? "—"
+                    : `${isDown ? "−" : isUp ? "+" : ""}${change}`}
+                {metric.changeCaption ? ` ${metric.changeCaption}` : ""}
+              </span>
+              <span className="text-right text-[10px] leading-tight text-muted-foreground">
+                {metric.comparisonLabel ?? "vs comparison"}<br />
+                <span className="font-medium text-foreground">({comparisonValue})</span>
+              </span>
+            </div>
+          )}
 
           {revenueTrend && revenueTrend.length > 1 ? (
-            <div className="mt-1.5"><RevenueSparkline values={revenueTrend} positive={(value.percentageChange ?? 0) >= 0} /></div>
+            <div className="mt-1.5"><RevenueSparkline values={revenueTrend} /></div>
           ) : metric.id === "orders" && value.value !== null && value.previousValue !== null ? (
             <div className="mt-1.5"><OrdersBars current={value.value} previous={value.previousValue} /></div>
           ) : metric.supportingText ? (

@@ -1,4 +1,3 @@
-
 export type DateRange =
   | "today"
   | "last10days"
@@ -64,7 +63,7 @@ export type OverviewAnalytics = {
   metrics: KpiMetric[];
   revenueChart: RevenueChartData[];
   incidents: OperationalIncident[];
-  executiveInsights: ExecutiveInsight[];
+  executiveInsight: InsightResponse | null;
   categoryRevenue: CategoryRevenueData[];
   conversionFunnel: ConversionFunnelData;
   topProducts: TopVelocityProduct[];
@@ -89,16 +88,18 @@ export type OperationalIncident = {
   detectedAt: string;
 };
 
-export type ExecutiveInsight = {
-  id: string;
-  category: string;
-  title: string;
+export type InsightResponse = {
+  headline: string;
   summary: string;
-  recommendation: string;
-  priority: "high" | "medium" | "low";
+  findings: Array<{
+    title: string;
+    evidence: string;
+    severity: "low" | "medium" | "high" | "critical";
+  }>;
+  recommendations: string[];
+  limitations: string[];
   generatedAt: string;
-  confidence: number;
-  limitations?: string;
+  confidence: string;
 };
 
 export type CategoryRevenueData = {
