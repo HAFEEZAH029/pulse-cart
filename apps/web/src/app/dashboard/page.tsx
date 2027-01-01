@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { OverviewHeader } from "@/components/overview/Overview-Header";
 import { OverviewFilters } from "@/components/overview/Filters/Overview-Filters";
 import { OverviewKpiGrid } from "@/components/overview/KPI-Grid";
@@ -12,9 +13,10 @@ import { LiveStorefrontTelemetry } from "@/components/overview/Telemetry/Live-St
 export default function OverviewPage() {
   return (
     <div className="space-y-6">
-      <OverviewHeader />
-
-      <OverviewFilters />
+      <Suspense fallback={null}>
+        <OverviewHeader />
+        <OverviewFilters />
+      </Suspense>
 
       <OverviewKpiGrid />
 

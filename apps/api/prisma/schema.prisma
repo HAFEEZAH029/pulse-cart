@@ -1,0 +1,248 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum DeviceType {
+  MOBILE
+  DESKTOP
+  TABLET
+  UNKNOWN
+}
+
+enum StoreEventType {
+  SESSION_STARTED
+  PRODUCT_VIEWED
+  CART_ITEM_ADDED
+  CART_ITEM_REMOVED
+  CHECKOUT_STARTED
+  ORDER_CREATED
+  PAYMENT_SUCCEEDED
+  PAYMENT_FAILED
+  INVENTORY_UPDATED
+  REFUND_COMPLETED
+  SESSION_ENDED
+}
+
+enum IncidentSeverity {
+  CRITICAL
+  WARNING
+  INFO
+}
+
+enum IncidentStatus {
+  INVESTIGATING
+  MONITORING
+  RESOLVED
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+model Category {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String    @unique
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Product {
+  id               String        @id @default(uuid()) @db.Uuid
+  sku              String        @unique
+  name             String
+  categoryId       String        @db.Uuid
+  category         Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  price            Decimal       @db.Decimal(12, 2)
+  cost             Decimal       @db.Decimal(12, 2)
+  currency         String        @default("USD")
+  stockQuantity    Int           @default(0)
+  reorderThreshold Int           @default(0)
+  status           ProductStatus @default(ACTIVE)
+  events           StoreEvent[]
+  orderItems       OrderItem[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([categoryId])
+  @@index([status])
+}
+
+model Customer {
+  id        String         @id @default(uuid()) @db.Uuid
+  name      String
+  email     String?        @unique
+  orders    Order[]
+  sessions  StoreSession[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+model Order {
+  id          String        @id @default(uuid()) @db.Uuid
+  orderNumber String        @unique
+  customerId  String?       @db.Uuid
+  customer    Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  status      OrderStatus   @default(PENDING)
+  channel     String
+  region      String
+  subtotal    Decimal       @db.Decimal(12, 2)
+  discount    Decimal       @default(0) @db.Decimal(12, 2)
+  shipping    Decimal       @default(0) @db.Decimal(12, 2)
+  tax         Decimal       @default(0) @db.Decimal(12, 2)
+  total       Decimal       @db.Decimal(12, 2)
+  currency    String        @default("USD")
+  items       OrderItem[]
+  payments    Payment[]
+  sessionId   String?       @db.Uuid
+  session     StoreSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  events      StoreEvent[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([channel, createdAt])
+  @@index([region, createdAt])
+  @@index([sessionId])
+}
+
+model OrderItem {
+  id                 String   @id @default(uuid()) @db.Uuid
+  orderId            String   @db.Uuid
+  order              Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId          String   @db.Uuid
+  product            Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity           Int
+  unitPrice          Decimal  @db.Decimal(12, 2)
+  unitCostAtPurchase Decimal  @db.Decimal(12, 2)
+  createdAt          DateTime @default(now())
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Payment {
+  id          String        @id @default(uuid()) @db.Uuid
+  orderId     String        @db.Uuid
+  order       Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  amount      Decimal       @db.Decimal(12, 2)
+  status      PaymentStatus @default(PENDING)
+  provider    String
+  providerRef String?       @unique
+  refunds     Refund[]
+  paidAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([orderId, status])
+}
+
+model StoreSession {
+  id             String       @id @default(uuid()) @db.Uuid
+  customerId     String?      @db.Uuid
+  customer       Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  device         DeviceType   @default(UNKNOWN)
+  channel        String
+  region         String
+  startedAt      DateTime     @default(now())
+  lastActivityAt DateTime     @default(now())
+  endedAt        DateTime?
+  events         StoreEvent[]
+  orders         Order[]
+
+  @@index([startedAt])
+  @@index([lastActivityAt])
+  @@index([channel, startedAt])
+  @@index([region, startedAt])
+  @@index([customerId])
+}
+
+model StoreEvent {
+  id          String         @id @default(uuid()) @db.Uuid
+  type        StoreEventType
+  sessionId   String?        @db.Uuid
+  session     StoreSession?  @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  productId   String?        @db.Uuid
+  product     Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  orderId     String?        @db.Uuid
+  order       Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  aggregateId String
+  version     Int            @default(1)
+  payload     Json?
+  occurredAt  DateTime       @default(now())
+  createdAt   DateTime       @default(now())
+
+  @@index([type, occurredAt])
+  @@index([sessionId, occurredAt])
+  @@index([productId, occurredAt])
+  @@index([orderId])
+  @@index([occurredAt])
+}
+
+model Refund {
+  id          String       @id @default(uuid()) @db.Uuid
+  paymentId   String       @db.Uuid
+  payment     Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amount      Decimal      @db.Decimal(12, 2)
+  status      RefundStatus @default(PENDING)
+  reason      String?
+  providerRef String?      @unique
+  refundedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([paymentId])
+  @@index([status, refundedAt])
+}
+
+model OperationalIncident {
+  id           String           @id @default(uuid()) @db.Uuid
+  title        String
+  description  String
+  severity     IncidentSeverity
+  affectedArea String
+  impact       String
+  status       IncidentStatus   @default(INVESTIGATING)
+  detectedAt   DateTime         @default(now())
+  resolvedAt   DateTime?
+  updatedAt    DateTime         @updatedAt
+
+  @@index([status, detectedAt])
+  @@index([severity, detectedAt])
+}
