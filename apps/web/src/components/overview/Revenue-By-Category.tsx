@@ -1,17 +1,14 @@
-
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import type { CategoryRevenueData } from "@/lib/analytics/types";
 import {
-  ArrowUpRight,
   Dumbbell,
   Flower2,
   Home,
   Shirt,
   Smartphone,
 } from "lucide-react";
-import { overviewQueryOptions } from "@/lib/analytics/queries";
 
 const categoryIcons = {
   Electronics: Smartphone,
@@ -37,41 +34,28 @@ function formatCurrency(value: number) {
   }).format(value);
 }
 
-export function RevenueByCategory() {
-  const { data, isPending, isError } = useQuery(
-    overviewQueryOptions()
-  );
+const categorySlugs: Record<string, string> = {
+  Electronics: "electronics",
+  "Home & Living": "home-living",
+  "Fashion & Apparel": "fashion-apparel",
+  "Beauty & Personal Care": "beauty-personal-care",
+  "Sports & Outdoors": "sports-outdoors",
+};
 
-  if (isPending) {
-    return (
-      <section className="rounded-lg border bg-card p-4 sm:p-5">
-        <div className="mb-5 h-6 w-40 animate-pulse rounded bg-muted" />
-        <div className="space-y-5">
-          {[1, 2, 3, 4, 5].map((item) => (
-            <div key={item} className="space-y-2">
-              <div className="h-3 w-full animate-pulse rounded bg-muted" />
-              <div className="h-2 animate-pulse rounded bg-muted" />
-            </div>
-          ))}
-        </div>
-      </section>
-    );
-  }
-
-  if (isError) {
-    return (
-      <section className="rounded-lg border bg-card p-4 sm:p-5">
-        <h2 className="font-serif text-lg font-bold">
-          Revenue by Category
-        </h2>
-        <p className="mt-3 text-sm text-destructive">
-          Unable to load category revenue.
-        </p>
-      </section>
-    );
-  }
-
-  const categories = data.categoryRevenue;
+export function RevenueByCategory({
+  data: categories,
+  selectedCategory,
+  onCategorySelect,
+}: {
+  data: CategoryRevenueData[];
+  selectedCategory: string;
+  onCategorySelect: (category: string) => void;
+}) {
+  // Net revenue can be negative because of refunds. A proportion bar is
+  // meaningful only when every category is non-negative and total > 0.
+  const canShowShares =
+    categories.every((category) => category.revenue >= 0) &&
+    categories.reduce((total, category) => total + category.revenue, 0) > 0;
 
   return (
     <section
@@ -87,7 +71,7 @@ export function RevenueByCategory() {
             Revenue by Category
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Click a category to filter overview telemetry
+            Select a category to filter the Overview
           </p>
         </div>
 
@@ -99,6 +83,11 @@ export function RevenueByCategory() {
         </Link>
       </div>
 
+      {categories.length === 0 ? (
+        <p className="rounded-md bg-accent/40 p-4 text-center text-sm text-muted-foreground">
+          No category revenue for the selected period.
+        </p>
+      ) : (
       <div className="space-y-4 xl:flex xl:flex-1 xl:flex-col xl:justify-between xl:space-y-0">
         {categories.map((category, index) => {
           const Icon =
@@ -106,8 +95,19 @@ export function RevenueByCategory() {
               category.category as keyof typeof categoryIcons
             ] ?? Smartphone;
 
+          const slug = categorySlugs[category.category];
+          const selected = slug === selectedCategory;
+          const share = Math.max(0, Math.min(100, category.percentage));
+
           return (
-            <div key={category.category} className="cursor-pointer">
+            <button
+              key={category.category}
+              type="button"
+              disabled={!slug}
+              aria-pressed={selected}
+              onClick={() => { if (slug) onCategorySelect(selected ? "all" : slug); }}
+              className="w-full rounded-sm text-left enabled:cursor-pointer enabled:hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+            >
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <Icon className="size-3.5 shrink-0 text-muted-foreground" />
@@ -120,12 +120,13 @@ export function RevenueByCategory() {
                   <span className="font-bold text-[13px] text-foreground">
                     {formatCurrency(category.revenue)}
                   </span>
-                  <span className="font-medium text-muted-foreground">
-                    ({category.percentage}%)
-                  </span>
+                  {canShowShares && (
+                    <span className="font-medium text-muted-foreground">({category.percentage}%)</span>
+                  )}
                 </div>
               </div>
 
+              {canShowShares && (
               <div
                 className="h-2 overflow-hidden rounded-full bg-secondary/30"
                 role="img"
@@ -133,13 +134,20 @@ export function RevenueByCategory() {
               >
                 <div
                   className={`h-full rounded-full ${categoryBarColors[index % categoryBarColors.length]}`}
-                  style={{ width: `${category.percentage}%` }}
+                  style={{ width: `${share}%` }}
                 />
               </div>
-            </div>
+              )}
+            </button>
           );
         })}
       </div>
+      )}
+      {categories.length > 0 && !canShowShares && (
+        <p className="mt-3 text-[11px] text-muted-foreground">
+          Revenue shares are unavailable when net revenue is non-positive or includes negative categories.
+        </p>
+      )}
     </section>
   );
 }

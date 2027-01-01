@@ -1,50 +1,13 @@
-
-"use client";
-
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { overviewQueryOptions } from "@/lib/analytics/queries";
+import type { ConversionFunnelData } from "@/lib/analytics/types";
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat("en-US").format(value);
 }
 
-export function ConversionFunnel() {
-  const { data, isPending, isError } = useQuery(
-    overviewQueryOptions()
-  );
-
-  if (isPending) {
-    return (
-      <section className="rounded-lg border bg-card p-4 sm:p-5">
-        <div className="mb-5 h-6 w-48 animate-pulse rounded bg-muted" />
-        <div className="space-y-5">
-          {[1, 2, 3, 4, 5].map((item) => (
-            <div key={item} className="space-y-2">
-              <div className="h-3 w-full animate-pulse rounded bg-muted" />
-              <div className="h-2 animate-pulse rounded bg-muted" />
-            </div>
-          ))}
-        </div>
-      </section>
-    );
-  }
-
-  if (isError) {
-    return (
-      <section className="rounded-lg border bg-card p-4 sm:p-5">
-        <h2 className="font-serif text-lg font-bold">
-          Storefront Conversion Funnel
-        </h2>
-        <p className="mt-3 text-sm text-destructive">
-          Unable to load conversion funnel.
-        </p>
-      </section>
-    );
-  }
-
-  const funnel = data.conversionFunnel;
+export function ConversionFunnel({ data: funnel }: { data: ConversionFunnelData }) {
+  const hasSessions = (funnel.stages[0]?.value ?? 0) > 0;
 
   return (
     <section
@@ -66,7 +29,7 @@ export function ConversionFunnel() {
 
         <div className="text-right">
           <p className="text-lg font-bold text-primary">
-            {funnel.overallConversion}%
+            {hasSessions ? `${funnel.overallConversion}%` : "—"}
           </p>
           <p className="text-[10px] text-muted-foreground font-semibold">
             Overall conversion
@@ -74,9 +37,14 @@ export function ConversionFunnel() {
         </div>
       </div>
 
+      {!hasSessions ? (
+        <p className="rounded-md bg-accent/40 p-4 text-center text-sm text-muted-foreground">
+          No qualifying storefront sessions for the selected period.
+        </p>
+      ) : (
       <div className="space-y-3">
         {funnel.stages.map((stage, index) => (
-          <div key={stage.id} className="cursor-pointer">
+          <div key={stage.id} className="min-w-0">
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <span className="text-xs font-semibold">
                 {index + 1}. {stage.name}
@@ -108,7 +76,7 @@ export function ConversionFunnel() {
                         : "bg-secondary"
                 }`}
                 style={{
-                  width: `${stage.percentageOfPrevious}%`,
+                  width: `${Math.max(0, Math.min(100, stage.percentageOfPrevious))}%`,
                 }}
               />
             </div>
@@ -129,17 +97,18 @@ export function ConversionFunnel() {
           </div>
         ))}
       </div>
+      )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
         <p className="max-w-xs text-[12px] leading-tight text-muted-foreground font-semibold">
-          Checkout drop-off elevated +3.4% during mobile payment latency period.
+          Each stage shows the share of sessions progressing from the preceding stage.
         </p>
 
         <Link
           href="/dashboard/insights"
           className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-primary hover:underline"
         >
-          Inspect Funnel Cohorts
+          View Insights
           <ArrowRight className="size-3.5" />
         </Link>
       </div>

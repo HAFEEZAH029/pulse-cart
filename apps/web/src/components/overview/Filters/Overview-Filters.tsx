@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -17,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import { useOverviewFilters } from "@/lib/analytics/use-overview-filters";
+import type { OverviewFilterControls } from "@/lib/analytics/use-overview-filters";
 import {
   getMainPeriod,
   getComparisonPeriod,
@@ -25,7 +24,7 @@ import {
   validateComparisonPeriod,
 } from "@/lib/analytics/date-utils";
 
-import type { ComparePeriod } from "@/lib/analytics/types";
+import type { AnalyticsFilters, ComparePeriod } from "@/lib/analytics/types";
 
 const regions = [
   { label: "All Regions (Global)", value: "all" },
@@ -39,8 +38,7 @@ const regions = [
 const channels = [
   { label: "All Channels", value: "all" },
   { label: "Web", value: "web" },
-  { label: "Mobile App", value: "mobile-app" },
-  { label: "Point of Sale (POS)", value: "pos" },
+  { label: "Mobile App", value: "mobile" },
 ];
 
 const categories = [
@@ -57,38 +55,33 @@ type FilterOption = {
   value: string;
 };
 
-function compareOptions(range: string): FilterOption[] {
-  const options: Record<string, FilterOption[]> = {
-    today: [
-      { label: "Yesterday", value: "previous-period" },
-      { label: "Same day last week", value: "same-period-last-week" },
-      { label: "Same day last month", value: "same-period-last-month" },
-      { label: "Custom comparison", value: "custom" },
-    ],
-    last10days: [
-      { label: "Previous 10 days", value: "previous-period" },
-      { label: "Same 10 days last month", value: "same-period-last-month" },
-      { label: "Custom comparison", value: "custom" },
-    ],
-    thisMonth: [
-      { label: "Previous period", value: "previous-period" },
-      { label: "Same dates last month", value: "same-period-last-month" },
-      { label: "Custom comparison", value: "custom" },
-    ],
-    lastWeek: [
-      { label: "Week before last", value: "previous-period" },
-      { label: "Same dates last month", value: "same-period-last-month" },
-      { label: "Custom comparison", value: "custom" },
-    ],
-    custom: [
-      { label: "Previous period", value: "previous-period" },
-      { label: "1 week earlier", value: "same-period-last-week" },
-      { label: "1 month earlier", value: "same-period-last-month" },
-      { label: "Custom comparison", value: "custom" },
-    ],
-  };
+function compareOptions(filters: AnalyticsFilters): FilterOption[] {
+  const main = getMainPeriod(filters.dateRange, filters.startDate, filters.endDate);
 
-  return options[range] ?? options.today;
+  const previousLabel =
+    filters.dateRange === "today" ? "Yesterday"
+    : filters.dateRange === "last10days" ? "Previous 10 days"
+    : filters.dateRange === "lastWeek" ? "Week before last"
+    : "Previous period";
+
+  const candidates: { label: string; value: ComparePeriod }[] = [
+    { label: previousLabel, value: "previous-period" },
+    { label: filters.dateRange === "today" ? "Same day last week" : "1 week earlier", value: "same-period-last-week" },
+    { label: filters.dateRange === "today" ? "Same day last month" : "1 month earlier", value: "same-period-last-month" },
+  ];
+
+  const seen = new Set<string>();
+  const available = candidates.filter((option) => {
+    if (!main) return option.value === "previous-period";
+    const period = getComparisonPeriod(option.value, main);
+    if (!period || validateComparisonPeriod(main, period)) return false;
+    const key = `${period.startDate}/${period.endDate}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  return [...available, { label: "Custom comparison", value: "custom" }];
 }
 
 const optionLabel = (options: FilterOption[], value: string) =>
@@ -97,7 +90,7 @@ const optionLabel = (options: FilterOption[], value: string) =>
 const dateInputClass =
   "h-9 min-w-0 w-full rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground shadow-sm accent-primary focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring";
 
-export function OverviewFilters() {
+export function OverviewFilters({ controls }: { controls: OverviewFilterControls }) {
   const [expanded, setExpanded] = useState(true);
 
   const {
@@ -105,7 +98,8 @@ export function OverviewFilters() {
     updateFilters,
     applyCompareRange,
     resetFilters,
-  } = useOverviewFilters();
+  } = controls;
+  const [customOpen, setCustomOpen] = useState(filters.comparePeriod === "custom");
 
   const [draftStart, setDraftStart] = useState(
     filters.compareStartDate ?? ""
@@ -116,29 +110,11 @@ export function OverviewFilters() {
   const [compareError, setCompareError] = useState<string | null>(null);
 
   const today = getTodayDateKey();
-  const comparisonOptions = compareOptions(filters.dateRange);
-
-  const selectedCompare = comparisonOptions.some(
+  const comparisonOptions = compareOptions(filters);
+  const committedOption = comparisonOptions.some(
     (option) => option.value === filters.comparePeriod
-  )
-    ? filters.comparePeriod
-    : "previous-period";
-
-  useEffect(() => {
-    if (selectedCompare !== filters.comparePeriod) {
-      updateFilters({
-        comparePeriod: selectedCompare as ComparePeriod,
-        compareStartDate: undefined,
-        compareEndDate: undefined,
-      });
-    }
-  }, [selectedCompare, filters.comparePeriod, updateFilters]);
-
-  useEffect(() => {
-    setDraftStart(filters.compareStartDate ?? "");
-    setDraftEnd(filters.compareEndDate ?? "");
-    setCompareError(null);
-  }, [filters.compareStartDate, filters.compareEndDate]);
+  ) ? filters.comparePeriod : "previous-period";
+  const selectedCompare = customOpen ? "custom" : committedOption;
 
   const mainPeriod = getMainPeriod(
     filters.dateRange,
@@ -146,28 +122,32 @@ export function OverviewFilters() {
     filters.endDate
   );
 
-  const appliedComparison =
-    filters.comparePeriod === "custom" &&
-    filters.compareStartDate &&
-    filters.compareEndDate
-      ? getComparisonPeriod(
-          "custom",
-          mainPeriod ?? {
-            startDate: today,
-            endDate: today,
-          },
-          filters.compareStartDate,
-          filters.compareEndDate
-        )
-      : null;
+  const appliedComparison = mainPeriod
+    ? getComparisonPeriod(
+        filters.comparePeriod,
+        mainPeriod,
+        filters.compareStartDate,
+        filters.compareEndDate,
+      )
+    : null;
 
-  const appliedComparisonError =
-    mainPeriod && appliedComparison
+  const appliedComparisonError = mainPeriod
+    ? appliedComparison
       ? validateComparisonPeriod(mainPeriod, appliedComparison)
-      : null;
+      : "Choose valid comparison dates."
+    : null;
 
   function updateCompare(value: string) {
     setCompareError(null);
+
+    if (value === "custom") {
+      setCustomOpen(true);
+      setDraftStart(filters.compareStartDate ?? "");
+      setDraftEnd(filters.compareEndDate ?? "");
+      return;
+    }
+
+    setCustomOpen(false);
     setDraftStart("");
     setDraftEnd("");
 
@@ -272,7 +252,7 @@ export function OverviewFilters() {
               options={comparisonOptions}
               onChange={updateCompare}
             >
-              {filters.comparePeriod === "custom" && (
+              {customOpen && (
                 <div className="rounded-md border border-border bg-accent/40 p-2">
                   {filters.dateRange === "today" ? (
                     <div className="flex items-end gap-2">
@@ -293,6 +273,8 @@ export function OverviewFilters() {
                       <button
                         type="button"
                         onClick={handleTodayComparison}
+                        aria-label="Apply comparison date"
+                        title="Apply"
                         className="inline-flex mb-1 cursor-pointer shrink-0 items-center gap-1.5 rounded-md bg-primary px-1 py-1 text-xs font-semibold text-primary-foreground"
                       >
                         <Check size={13} />
@@ -332,6 +314,8 @@ export function OverviewFilters() {
                       <button
                         type="button"
                         onClick={handleApplyComparison}
+                        aria-label="Apply comparison range"
+                        title="Apply"
                         className="inline-flex mb-1 cursor-pointer shrink-0 items-center gap-1.5 rounded-md bg-primary px-1 py-1 text-xs font-semibold text-primary-foreground"
                       >
                         <Check size={13} />
@@ -341,6 +325,9 @@ export function OverviewFilters() {
                 </div>
               )}
 
+              {customOpen && !visibleCompareError && (filters.comparePeriod !== "custom" || draftStart !== filters.compareStartDate || (filters.dateRange !== "today" && draftEnd !== filters.compareEndDate)) && (
+                <p className="mt-1 text-[10px] text-muted-foreground">Apply to update the comparison.</p>
+              )}
               {visibleCompareError && (
                 <p
                   role="alert"

@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -13,9 +12,7 @@ import {
   Play,
   ShoppingBag,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { overviewQueryOptions } from "@/lib/analytics/queries";
-import type { TelemetryEventType } from "@/lib/analytics/types";
+import type { TelemetryEvent, TelemetryEventType } from "@/lib/analytics/types";
 
 const eventStyles: Record<
   TelemetryEventType,
@@ -44,7 +41,9 @@ const eventStyles: Record<
 };
 
 function formatEventTime(timestamp: string) {
-  return new Date(timestamp).toLocaleTimeString("en-GB", {
+  return new Date(timestamp).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
@@ -52,45 +51,15 @@ function formatEventTime(timestamp: string) {
   });
 }
 
-export function LiveStorefrontTelemetry() {
-  const [isPaused, setIsPaused] = useState(false);
-
-  const { data, isPending, isError } = useQuery(
-    overviewQueryOptions()
-  );
-
-  if (isPending) {
-    return (
-      <section className="rounded-lg border bg-card p-4 sm:p-5">
-        <div className="mb-5 h-6 w-48 animate-pulse rounded bg-muted" />
-        <div className="space-y-4">
-          {[1, 2, 3, 4, 5].map((item) => (
-            <div key={item} className="h-12 animate-pulse rounded bg-muted" />
-          ))}
-        </div>
-      </section>
-    );
-  }
-
-  if (isError) {
-    return (
-      <section className="rounded-lg border bg-card p-4 sm:p-5">
-        <h2 className="font-serif text-lg font-bold">
-          Live Storefront Telemetry
-        </h2>
-        <p className="mt-3 text-sm text-destructive">
-          Unable to load storefront telemetry.
-        </p>
-      </section>
-    );
-  }
-
-  const events = data.liveTelemetry;
+export function LiveStorefrontTelemetry({ events }: { events: TelemetryEvent[] }) {
+  const [pausedEvents, setPausedEvents] = useState<TelemetryEvent[] | null>(null);
+  const isPaused = pausedEvents !== null;
+  const displayedEvents = pausedEvents ?? events;
 
   return (
     <section
       aria-labelledby="live-telemetry-heading"
-      className="min-w-0 rounded-lg border bg-card p-4 sm:p-5"
+      className="flex min-h-0 min-w-0 flex-col rounded-lg border bg-card p-4 sm:p-5 xl:h-full xl:pr-2"
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -103,13 +72,13 @@ export function LiveStorefrontTelemetry() {
             id="live-telemetry-heading"
             className="truncate font-serif text-lg font-bold"
           >
-            Live Storefront Telemetry
+            Recent Storefront Telemetry
           </h2>
         </div>
 
         <button
           type="button"
-          onClick={() => setIsPaused((previous) => !previous)}
+          onClick={() => setPausedEvents((previous) => previous === null ? [...events] : null)}
           aria-pressed={isPaused}
           className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
         >
@@ -118,17 +87,18 @@ export function LiveStorefrontTelemetry() {
           ) : (
             <Pause className="size-3" />
           )}
-          {isPaused ? "Resume" : "Pause stream"}
+          {isPaused ? "Resume" : "Pause display"}
         </button>
       </div>
 
       {isPaused && (
         <p className="mb-3 rounded-md bg-accent/50 px-3 py-2 text-[10px] font-medium text-muted-foreground">
-          Event stream display paused.
+          Showing the paused event snapshot.
         </p>
       )}
 
-      {events.length === 0 ? (
+      <div className="overview-insights-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pr-3">
+      {displayedEvents.length === 0 ? (
         <div className="rounded-md bg-accent/40 p-4 text-center">
           <CircleAlert className="mx-auto size-5 text-muted-foreground" />
           <p className="mt-2 text-sm font-medium">
@@ -140,7 +110,7 @@ export function LiveStorefrontTelemetry() {
         </div>
       ) : (
         <div className="space-y-3">
-          {events.map((event) => {
+          {displayedEvents.map((event) => {
             const config = eventStyles[event.type];
             const Icon = config.icon;
 
@@ -159,14 +129,14 @@ export function LiveStorefrontTelemetry() {
                 </time>
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span
                       className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-bold ${config.style}`}
                     >
                       <Icon className="size-3" />
                       {config.label}
                     </span>
-                    <h3 className="min-w-0 text-[10px] font-bold">
+                    <h3 className="min-w-0 text-right text-[10px] font-bold">
                       {event.title}
                     </h3>
                   </div>
@@ -180,17 +150,18 @@ export function LiveStorefrontTelemetry() {
           })}
         </div>
       )}
+      </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <span className="text-[11px] font-medium text-muted-foreground">
-          Polling frequency: 5.0s
+          Latest recorded events · UTC
         </span>
 
         <Link
           href="/dashboard/orders"
           className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
         >
-          View live order ledger
+          View order ledger
           <ArrowUpRight className="size-3.5" />
         </Link>
       </div>

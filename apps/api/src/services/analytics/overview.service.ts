@@ -39,10 +39,13 @@ export async function getOverviewAnalytics(
     resolveAnalyticsDates(filters, now);
 
   // Compare equivalent elapsed time for ongoing periods.
-  const elapsed = Math.min(
+  const elapsed = Math.max(
+  0,
+  Math.min(
     current.end.getTime() - current.start.getTime(),
     now.getTime() - current.start.getTime(),
-  );
+  ),
+);
 
   const currentQuery = {
     start: current.start,
@@ -247,8 +250,8 @@ export async function getOverviewAnalytics(
     revenueChart: buildRevenueChart(
       commerce,
       previousCommerce,
-      current,
-      comparison,
+      currentQuery,
+      comparisonQuery,
     ),
 
     categoryRevenue: commerce.categoryRevenue,
@@ -273,7 +276,7 @@ export async function getOverviewAnalytics(
       detectedAt: incident.detectedAt.toISOString(),
     })),
 
-    executiveInsights: [],
+    executiveInsight: null,
 
     liveTelemetry: telemetry.map((event) => ({
       id: event.id,

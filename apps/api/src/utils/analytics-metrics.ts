@@ -37,13 +37,13 @@ export function calculateMetric(
       : null;
 
   const direction: MetricValue["direction"] =
-    value !== null &&
-    (previousValue === null ||
-      (previousValue === 0 && value !== 0))
+  value === null || previousValue === null
+    ? "flat"
+    : previousValue === 0 && value !== 0
       ? "new"
-      : absoluteChange === null || absoluteChange === 0
+      : absoluteChange === 0
         ? "flat"
-        : absoluteChange > 0
+        : absoluteChange! > 0
           ? "up"
           : "down";
 

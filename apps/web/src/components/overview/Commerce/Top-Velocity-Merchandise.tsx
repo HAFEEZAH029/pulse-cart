@@ -1,11 +1,6 @@
-
-"use client";
-
 import Link from "next/link";
 import { ArrowUpRight, Package } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { overviewQueryOptions } from "@/lib/analytics/queries";
-import type { ProductStockStatus } from "@/lib/analytics/types";
+import type { ProductStockStatus, TopVelocityProduct } from "@/lib/analytics/types";
 
 const stockStyles: Record<ProductStockStatus, string> = {
   healthy: "bg-accent text-primary",
@@ -26,43 +21,11 @@ function stockLabel(count: number, status: ProductStockStatus) {
   return `${count} left`;
 }
 
-export function TopVelocityMerchandise() {
-  const { data, isPending, isError } = useQuery(
-    overviewQueryOptions()
-  );
-
-  if (isPending) {
-    return (
-      <section className="rounded-lg border bg-card p-4 sm:p-5">
-        <div className="mb-5 h-6 w-48 animate-pulse rounded bg-muted" />
-        <div className="space-y-4">
-          {[1, 2, 3, 4].map((item) => (
-            <div key={item} className="h-14 animate-pulse rounded bg-muted" />
-          ))}
-        </div>
-      </section>
-    );
-  }
-
-  if (isError) {
-    return (
-      <section className="rounded-lg border bg-card p-4 sm:p-5">
-        <h2 className="font-serif text-lg font-bold">
-          Top Velocity Merchandise
-        </h2>
-        <p className="mt-3 text-sm text-destructive">
-          Unable to load product performance.
-        </p>
-      </section>
-    );
-  }
-
-  const products = data.topProducts;
-
+export function TopVelocityMerchandise({ products }: { products: TopVelocityProduct[] }) {
   return (
     <section
       aria-labelledby="top-velocity-heading"
-      className="min-w-0 rounded-lg border bg-card p-4 sm:p-5"
+      className="flex min-w-0 flex-col rounded-lg border bg-card p-4 sm:p-5 xl:h-full"
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
@@ -73,7 +36,7 @@ export function TopVelocityMerchandise() {
             Top Velocity Merchandise
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Real-time revenue generators ranked by SKU sales volume
+            Products ranked by units sold in the selected period
           </p>
         </div>
 
@@ -107,7 +70,7 @@ export function TopVelocityMerchandise() {
                     Units
                   </th>
                   <th className="rounded-r-md px-3 py-2 text-right">
-                    Stock State
+                    Current Stock
                   </th>
                 </tr>
               </thead>
@@ -178,7 +141,7 @@ export function TopVelocityMerchandise() {
                   <span
                     className={`mt-1 inline-flex rounded px-1.5 py-0.5 text-[9px] font-semibold ${stockStyles[product.stockStatus]}`}
                   >
-                    Stock: {product.stockCount} left
+                    Current stock: {product.stockCount}
                   </span>
                 </div>
 
@@ -197,7 +160,7 @@ export function TopVelocityMerchandise() {
                     }`}
                   >
                     {product.revenueChange === null
-                      ? "Flat"
+                      ? "—"
                       : `${product.revenueChange > 0 ? "+" : ""}${product.revenueChange}%`}
                   </p>
                 </div>
@@ -209,3 +172,4 @@ export function TopVelocityMerchandise() {
     </section>
   );
 }
+
